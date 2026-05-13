@@ -1,0 +1,334 @@
+---
+title: "Week 10 data analysis"
+author: "Vanessa Kellermann"
+date: "2026-05-08"
+output: html_document
+---
+```{r}
+library(ggplot2)
+library(car)
+library(dplyr)
+library(emmeans)
+
+#start off with a clear working environment
+rm(list =ls())
+
+# Load dataset (make sure the file is in your working directory)
+data <- read.csv("A10_bodysize.csv")
+
+# Inspect the data
+head(data)
+str(data)
+
+# Convert variables to factors if needed
+data$Population <- as.factor(data$Population)
+data$Treatment <- as.factor(data$Treatment)
+
+table(data$Treatment, data$Population)
+```
+
+
+First off it is a good idea to graph the data. Use the code we were using in
+previous weeks to inspect your data and look for trends.
+
+We have chosen to plot our data with Population on the x-axis. Our hypothesis
+is centred around whether urban and rural populations differ in their traits 
+(body size/heat tolerance) in response to copper or temperature, which means 
+we are contrasting urban vs rural populations.
+
+
+
+```{r}
+
+#boxplot
+ggplot(data, aes(x = Predictor1, y = response, fill = Predictor2)) +
+  geom_boxplot() +
+  labs(
+    x = "Treatment",
+    y = "Trait value",
+    title = "Effect of Population and Treatment on Trait"
+  ) +
+  theme_minimal()
+
+```
+
+Box plots are great for showing you the spread of your data, BUT I would encourage other ways to plot
+the data for your presentation. See below for suggestions and code
+
+**Linear models**
+
+Response/dependent variable **Size** and **Heat tolerance/Time**. These 
+variables are on your y-axis.
+
+Predictor/indpenedent variable **Population** and **Treatment**. These variables
+are on your x-axis.
+
+```{r}
+#Simple linear model
+
+model <- lm(response~Predictor, data = data)
+
+summary(model)
+
+#ANOVA is just a linear model with a categorical predictor
+
+anova(model)
+
+# aov() is essentially a wrapper around linear models
+
+aov(response~Predictor, data =data)
+
+```
+
+Remember P<0.05 tells you the relationship is significantly different.
+
+
+This was a simple linear model testing one predictor variable BUT your dataset has two
+predictor variables **Population** and **Treatment**. You are interested not only in whether
+your two populations differ in **Size/Heat Tolerance** but also whether the response to your 
+**Treatment** differs between **Populations**. This is known as an **interaction**
+
+A significant interaction means the effect of treatment depends on which population we are looking at.
+
+In linear models we use * to denote a test of an interaction between variables
+
+**READ THROUGH ALL THE DIFFERENT MODEL CODES BELOW, THEY GET MORE COMPLEX AND FINSH ON THE CODE YOU WILL USE**
+
+
+```{r}
+
+#Simple linear model: tests whether the means differ between Populations
+
+Model.1<-lm(response~Predictor, data = data)
+
+Anova(Model.1)
+
+#Linear model with two predictors but no interaction: tests whether the means differ between
+#Populations and whether the means differ between Treatments
+
+Model.2<-lm(response~Predictor1+Predictor2, data = data)
+
+Anova(Model.2)
+
+#Linear model with an interaction tests whether the mean response to Treatment differs between
+#Populations
+
+Model.3<-lm(response~Predictor1*Predictor2, data = data)
+
+#Type III tests are commonly used when interactions are included in the model.
+
+Anova(Model.3, type="III")
+
+#This bit of code contrasts = list(Population = contr.sum, Treatment = contr.sum) makes sure you are comparing
+#each treatment back to the grand mean
+
+Model.4<-lm(Size~Population*Treatment, contrasts = list(Population = contr.sum, Treatment = contr.sum), data = data)
+
+Anova(Model.4, type="III")
+
+
+```
+
+
+**Model assumptions**
+We also need to check that our model fits the data reasonably well.
+Are there any obvious weird points or patterns?
+
+Residuals should also be ROUGHLY normally distributed. We can check using a QQ plot.
+IF the points follow the line reasonably well, the assumption is likely satisfied.
+
+Warning signs: strong curves or large deviations from the line
+
+*DO NOT explain your model assumptions in your talk**
+
+```{r}
+plot(Model.4)
+qqnorm(model$residuals)
+qqline(model$residuals, col = "red")
+
+#If you have a very obvious outlier that is influencing your data, have a discussion with
+#your demonstrator about possibly deleting that data point. To delete I would go to the csv file and remove
+#there save your file and re-run ALL code.
+
+```
+
+ANOVA tells us whether differences exist. Post hoc tests tell us WHERE those differences are.Post hoc tests contrast 
+each treatment to each other and tell you whether they differ significantly
+
+
+```{r}
+
+emmeans(Model.4, pairwise ~ Predictor1 * Predictor2)
+
+```
+
+
+**Making figures with ggplot**
+
+We have worked with ggplot in previous labs, let's step through ggplot more slowly to see
+the mechanics of ggplot. 
+
+ggplot works by adding layers together.
+
+
+```{r}
+#The simplest ggplot figure
+
+ggplot(data, aes(x = predictor, y = response)) +
+  geom_point()
+```
+
+We add layers on by adding +
+
+* **Data:** The data set you're working with.
+* **Aesthetics (aes):** Variables mapped to visual properties like x and y axes, colors, etc.
+* **Geometries (geom):** What type of plot (e.g., scatter plot, bar chart) you want to create.
+* **Statistics:** Statistical transformations like smoothing or binning.
+* **Coordinates:** How the plot is laid out (e.g., Cartesian).
+* **Themes:** Customizes the overall appearance of the plot.
+
+Lets change colours to show how it works
+
+
+```{r}
+
+#Add colour
+ggplot(data, aes(x = predictor, y = response)) +
+  geom_point(colour = "steelblue") 
+
+#Change size of your points
+ggplot(data, aes(x = predictor, y = response)) +
+  geom_point(colour = "steelblue", size =3) 
+  
+#Improve theme
+
+ggplot(data, aes(x = predictor, y = response)) +
+  geom_point(colour = "steelblue") +
+  theme_classic()
+  
+#Your dataset has two predictor variables we can group our data by colour 
+
+ggplot(data, aes(x = predictor1, y = response, colour=predictor2)) +
+  geom_point() +
+  theme_classic()
+
+#add labels
+
+ggplot(data, aes(x = predictor1, y = response, colour = predictor2)) +
+  geom_point() +
+  labs(x = "Treatment",
+       y = "Mean Knockdown Time",
+       title = "Mean Knockdown Time by Population and Treatment") +
+  theme_minimal()
+
+```
+
+Boxplots are useful for exploring data, but for presenting final experimental results 
+we will usually use mean ± SE plots because they more clearly show treatment means and variability.
+
+Mean and SE plots clearly show
+- the average response
+- the variability around the mean
+- differences between treatments
+
+They are often easier to interpret for experimental data than boxplots
+
+```{r}
+
+
+library(dplyr)
+summary_data <- data %>%
+  group_by(Predictor1, Predictor2) %>%
+  summarise(
+    mean_trait = mean(trait, na.rm = TRUE),
+    se_trait = sd(trait, na.rm = TRUE) / sqrt(n())
+  )  
+# Ignore the summarise() grouping warning — it does not affect your results
+
+summary_data
+
+
+# It is also useful to show raw data where possible
+
+
+# Plot raw data with means and standard errors
+ggplot(data, aes(x = Predictor1,
+                 y = Response_trait,
+                 colour = Predictor2)) +
+
+  # Raw data points
+  geom_jitter(position = position_jitterdodge(jitter.width = 0.1),
+              alpha = 0.4,
+              size = 2) +
+
+  # Mean points
+  geom_point(data = summary_data,
+             aes(y = mean_trait),
+             position = position_dodge(width = 0.75),
+             size = 4) +
+
+  # Standard error bars
+  geom_errorbar(data = summary_data,
+                aes(y = mean_trait,
+                    ymin = mean_trait - se_trait,
+                    ymax = mean_trait + se_trait),
+                position = position_dodge(width = 0.75),
+                width = 0.2) +
+
+  theme_minimal()
+```
+
+The above figure is a really great way to see how the populations differ in response to treatments,
+in the below figure I have used slighlty different code so that I can draw a line between treatments WITHIN populations this is in essence a reaction norm (phenotypic plasticity).
+
+This can also help you visualise interactions. If the slope of the lines differ between populations this indicates an interaction between population and treatment.
+
+It also useful to think about how big the effect was. i.e How much did the treatments change the mean.
+Another way to think about this is to calculate WITHIN each of your populations the difference between the means for treatments:
+
+i.e How much did treatment 29 increase knockdown time in my urban population?
+Is that increase larger or smaller in comparison to my rural population
+
+
+
+```{r}
+ggplot() +
+
+  # Raw data
+  geom_jitter(data = data,
+              aes(x = Predictor2,
+                  y = Response,
+                  colour = Predictor1),
+              width = 0.1,
+              alpha = 0.4,
+              size = 2) +
+
+  # Lines connecting treatment means within populations
+  geom_line(data = summary_data,
+            aes(x = Predictor2,
+                y = mean_trait,
+                group = Predictor1,
+                colour = Predictor1),
+            linewidth = 1) +
+
+  # Mean points
+  geom_point(data = summary_data,
+             aes(x = Predictor2,
+                 y = mean_trait,
+                 colour = Predictor1),
+             size = 4) +
+
+  # Error bars
+  geom_errorbar(data = summary_data,
+                aes(x = Predictor2,
+                    ymin = mean_trait - se_trait,
+                    ymax = mean_trait + se_trait,
+                    colour = Predictor1),
+                width = 0.2) +
+
+  # One panel per population
+  facet_wrap(~ Predictor1) +
+
+  theme_minimal()
+```
+
